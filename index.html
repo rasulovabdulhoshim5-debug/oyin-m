@@ -1,0 +1,1961 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MINECRAFT: CHEKSIZ DUNYO — 3D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        input {
+            user-select: text;
+            -webkit-user-select: text;
+            touch-action: auto;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0b1320;
+            font-family: 'Rajdhani', sans-serif;
+            color: #ffffff;
+        }
+        .font-pixel {
+            font-family: 'Press Start 2P', monospace;
+        }
+        .mc-btn {
+            background: #737373;
+            border-top: 3px solid #b5b5b5;
+            border-left: 3px solid #b5b5b5;
+            border-right: 3px solid #363636;
+            border-bottom: 3px solid #363636;
+            color: #ffffff;
+            text-shadow: 2px 2px 0px #1e1e1e;
+            transition: filter 0.1s ease, transform 0.08s ease;
+        }
+        .mc-btn:hover {
+            background: #5b7c22;
+            border-top-color: #8cc234;
+            border-left-color: #8cc234;
+            border-right-color: #2f4210;
+            border-bottom-color: #2f4210;
+        }
+        .mc-btn:active {
+            transform: scale(0.96);
+        }
+        .mc-btn-green {
+            background: #3c8527;
+            border-top: 4px solid #67c24c;
+            border-left: 4px solid #67c24c;
+            border-right: 4px solid #1c4710;
+            border-bottom: 4px solid #1c4710;
+            color: #ffffff;
+            text-shadow: 2px 2px 0px #14330b;
+        }
+        .mc-btn-green:hover {
+            filter: brightness(1.1);
+        }
+        .hotbar-slot {
+            background: rgba(24, 24, 27, 0.85);
+            border: 3px solid #52525b;
+            transition: transform 0.08s ease, border-color 0.08s ease;
+        }
+        .hotbar-slot.active {
+            border-color: #ffffff;
+            background: rgba(82, 82, 91, 0.95);
+            transform: scale(1.08) translateY(-2px);
+            box-shadow: 0 0 12px rgba(255, 255, 255, 0.55);
+        }
+        .crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 20px;
+            height: 20px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 20;
+        }
+        .crosshair::before, .crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 255, 255, 0.92);
+            mix-blend-mode: difference;
+        }
+        .crosshair::before { top: 9px; left: 0; width: 20px; height: 2px; }
+        .crosshair::after { top: 0; left: 9px; width: 2px; height: 20px; }
+        #chatLog::-webkit-scrollbar { width: 4px; }
+        #chatLog::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.3); }
+    </style>
+</head>
+<body class="relative w-full h-full overflow-hidden">
+
+    <!-- 3D Canvas -->
+    <canvas id="voxelCanvas" class="block w-full h-full"></canvas>
+
+    <!-- Markaziy nishon (+) -->
+    <div id="crosshair" class="crosshair"></div>
+
+    <!-- Xatolik yoki bildirishnoma uchun yopiladigan toast -->
+    <div id="statusToast" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-stone-900/95 border-2 border-amber-400 text-amber-100 px-4 py-2 text-xs sm:text-sm font-bold shadow-2xl flex items-center gap-3 max-w-[92vw]">
+        <span id="statusToastText">Bildirishnoma</span>
+        <button type="button" onclick="hideToast()" class="text-amber-300 hover:text-white font-black px-1 cursor-pointer">&times;</button>
+    </div>
+
+    <!-- Darhol faol o'yin HUD'i -->
+    <div id="gameHud" class="absolute inset-0 z-20 pointer-events-none">
+        <div class="p-2 sm:p-3 flex flex-wrap items-start justify-between gap-2">
+            <!-- Chap: Nick + Koordinata/FPS + Sheriklar -->
+            <div class="pointer-events-auto flex flex-col gap-1.5 max-w-[100vw]">
+                <div class="bg-stone-950/85 border-2 border-stone-700 px-2.5 py-1.5 text-xs shadow-lg flex flex-wrap items-center gap-2">
+                    <span class="font-pixel text-[10px] text-emerald-400">MC 3D</span>
+                    <input id="nickInput" type="text" maxlength="16" placeholder="Ismingiz"
+                        onchange="applyNickFromInput()" onblur="applyNickFromInput()"
+                        class="w-24 sm:w-28 bg-stone-900 border border-stone-500 focus:border-emerald-400 outline-none px-2 py-0.5 text-white font-bold text-xs">
+                    <span id="fpsLabel" class="text-emerald-400 font-mono text-[11px]">60 FPS</span>
+                    <span class="font-mono text-[11px] text-stone-300">
+                        XYZ: <span id="xyzLabel">8 / 16 / 8</span>
+                    </span>
+                    <span id="flightStatusLabel" class="text-[11px] text-cyan-300 font-bold">
+                        Yurish
+                    </span>
+                </div>
+
+                <div class="bg-stone-950/80 border border-stone-700/90 px-2.5 py-1 text-[11px] flex items-center gap-2 flex-wrap">
+                    <span class="text-emerald-400 font-bold">👥 Sheriklar (<span id="partnerCountLabel">2</span>):</span>
+                    <span id="partnerListEl" class="text-stone-200 truncate max-w-[260px]">Sherik_Bot</span>
+                </div>
+            </div>
+
+            <!-- O'ng: ixcham boshqaruv tugmalari -->
+            <div class="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5">
+                <button type="button" onclick="buildHouseAhead()" class="mc-btn-green px-2.5 py-1.5 text-xs font-bold cursor-pointer" title="Oldinga uy qurish (H)">
+                    🏠 Uy qurish
+                </button>
+                <button type="button" onclick="toggleCompanionBot()" id="partnerToggleBtn" class="mc-btn px-2.5 py-1.5 text-xs font-bold cursor-pointer">
+                    + Sherik
+                </button>
+                <button type="button" id="hudFlyBtn" onclick="toggleFlight()" class="mc-btn px-2.5 py-1.5 text-xs font-bold cursor-pointer">
+                    🕊️ Uchish
+                </button>
+                <button type="button" id="hudTimeBtn" onclick="toggleDayNight()" class="mc-btn px-2.5 py-1.5 text-xs font-bold cursor-pointer">
+                    ☀️ Kun/Tun
+                </button>
+                <button type="button" onclick="regenerateInfiniteWorld()" class="mc-btn px-2.5 py-1.5 text-xs font-bold cursor-pointer">
+                    🌍 Yangi dunyo
+                </button>
+                <button type="button" onclick="toggleChatDrawer()" class="mc-btn px-2.5 py-1.5 text-xs font-bold cursor-pointer">
+                    💬 Chat
+                </button>
+                <button type="button" id="pointerLockBtn" onclick="requestOptionalPointerLock()" class="mc-btn px-2.5 py-1.5 text-xs font-bold cursor-pointer hidden sm:inline-block">
+                    🖱️ Kursor qulfi
+                </button>
+            </div>
+        </div>
+
+        <!-- Yig'iladigan / ochiladigan Chat paneli -->
+        <div id="chatDrawer" class="hidden absolute left-2 sm:left-3 top-24 w-64 sm:w-80 pointer-events-auto flex flex-col gap-1 bg-stone-950/85 border-2 border-stone-700 p-2 shadow-xl">
+            <div class="flex items-center justify-between text-[11px] font-bold text-amber-300 border-b border-stone-800 pb-1">
+                <span>💬 Umumiy Chat</span>
+                <button type="button" onclick="toggleChatDrawer()" class="text-stone-400 hover:text-white px-1 cursor-pointer">&times;</button>
+            </div>
+            <div id="chatLog" class="text-xs text-white max-h-28 overflow-y-auto space-y-1">
+                <div class="text-amber-300 font-bold">[Tizim]: Cheksiz 3D dunyo tayyor! WASD yoki joystik bilan yuring.</div>
+            </div>
+            <form id="chatForm" onsubmit="submitChat(event)" class="flex gap-1 pt-1">
+                <input id="chatBoxInput" type="text" maxlength="90" placeholder="Xabar yozing..."
+                    class="flex-1 bg-stone-900 border border-stone-600 focus:border-amber-400 px-2 py-1 text-xs text-white outline-none">
+                <button type="submit" class="mc-btn-green px-2.5 py-1 text-xs font-bold cursor-pointer">➤</button>
+            </form>
+        </div>
+
+        <!-- Ekran boshqaruvi -->
+        <div class="absolute bottom-20 sm:bottom-24 inset-x-0 px-3 sm:px-6 flex items-end justify-between">
+            <div id="leftJoystick" class="pointer-events-auto relative w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center opacity-95">
+                <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-stone-900/70 border-2 border-white/50 flex items-center justify-center shadow-lg">
+                    <div id="leftJoystickKnob" class="w-11 h-11 rounded-full bg-emerald-400 border-2 border-stone-900 shadow-md"></div>
+                </div>
+            </div>
+
+            <div class="pointer-events-auto flex flex-col items-end gap-2">
+                <div class="flex items-center gap-2">
+                    <button type="button" id="touchBreakBtn" class="mc-btn w-14 h-14 sm:w-16 sm:h-16 flex flex-col items-center justify-center text-xs font-bold cursor-pointer">
+                        <span class="text-lg">⛏️</span>
+                        <span>Buzish</span>
+                    </button>
+                    <button type="button" id="touchPlaceBtn" class="mc-btn-green w-14 h-14 sm:w-16 sm:h-16 flex flex-col items-center justify-center text-xs font-bold cursor-pointer">
+                        <span class="text-lg">🧱</span>
+                        <span>Qurish</span>
+                    </button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="touchFlyBtn" class="mc-btn px-3 h-11 flex items-center justify-center text-xs font-bold cursor-pointer">
+                        🕊️ Uchish
+                    </button>
+                    <button type="button" id="touchJumpBtn" class="mc-btn px-3 h-11 flex items-center justify-center text-xs sm:text-sm font-bold cursor-pointer">
+                        ⬆️ Sakrash
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pastki markaz: 9 ta blokdan iborat Hotbar -->
+        <div class="absolute bottom-2 sm:bottom-3 left-1/2 -translate-x-1/2 pointer-events-auto flex flex-col items-center gap-1">
+            <div id="activeBlockName" class="bg-stone-950/85 px-3 py-0.5 text-xs font-bold text-amber-300 border border-stone-700">
+                Maysali Yer
+            </div>
+            <div id="hotbarSlots" class="flex items-center gap-1 sm:gap-1.5 bg-stone-950/85 p-1.5 border-2 border-stone-600 shadow-2xl"></div>
+        </div>
+    </div>
+
+<script>
+function showToast(msg) {
+    const toast = document.getElementById('statusToast');
+    const txt = document.getElementById('statusToastText');
+    if (toast && txt) {
+        txt.textContent = msg;
+        toast.classList.remove('hidden');
+        clearTimeout(window.__toastTimer);
+        window.__toastTimer = setTimeout(() => toast.classList.add('hidden'), 3500);
+    }
+}
+window.hideToast = function () {
+    const toast = document.getElementById('statusToast');
+    if (toast) toast.classList.add('hidden');
+};
+
+window.addEventListener('error', function (ev) {
+    if (ev && ev.message) {
+        showToast('Eslatma: ' + ev.message);
+    }
+});
+window.addEventListener('unhandledrejection', function (ev) {
+    const reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : 'Noma’lum xato';
+    showToast('Tarmoq/Jarayon eslatmasi: ' + reason);
+});
+
+const AudioEngine = {
+    ctx: null,
+    ensure() {
+        try {
+            if (!this.ctx) {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (Ctx) this.ctx = new Ctx();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+                this.ctx.resume().catch(() => {});
+            }
+        } catch (e) {}
+    },
+    play(kind) {
+        try {
+            this.ensure();
+            if (!this.ctx) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+
+            if (kind === 'break') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(165, now);
+                osc.frequency.exponentialRampToValueAtTime(52, now + 0.11);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+                osc.start(now); osc.stop(now + 0.11);
+            } else if (kind === 'place') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(350, now + 0.09);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                osc.start(now); osc.stop(now + 0.09);
+            } else if (kind === 'step') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(95, now);
+                gain.gain.setValueAtTime(0.03, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+                osc.start(now); osc.stop(now + 0.045);
+            }
+        } catch (e) {}
+    }
+};
+
+const BLOCK_DEFS = {
+    1: { id: 1, name: 'Maysa', solid: true },
+    2: { id: 2, name: 'Tuproq', solid: true },
+    3: { id: 3, name: 'Tosh', solid: true },
+    4: { id: 4, name: 'Taxta', solid: true },
+    5: { id: 5, name: 'Daraxt', solid: true },
+    6: { id: 6, name: 'Yaproq', solid: true },
+    7: { id: 7, name: 'Qum', solid: true },
+    8: { id: 8, name: 'G‘isht', solid: true },
+    9: { id: 9, name: 'Shisha', solid: true },
+    10: { id: 10, name: 'Suv', solid: false }
+};
+const HOTBAR_BLOCK_IDS = [1, 2, 3, 4, 8, 9, 7, 5, 6];
+let selectedHotbarIndex = 0;
+
+function makePixelTex(drawFn) {
+    const c = document.createElement('canvas');
+    c.width = 16;
+    c.height = 16;
+    const g = c.getContext('2d');
+    drawFn(g);
+    const tex = new THREE.CanvasTexture(c);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    return { tex, url: c.toDataURL() };
+}
+
+function paintNoise(g, base, palette, count = 56) {
+    g.fillStyle = base;
+    g.fillRect(0, 0, 16, 16);
+    for (let i = 0; i < count; i++) {
+        g.fillStyle = palette[i % palette.length];
+        const x = (i * 7 + (i >> 2) * 3) % 16;
+        const y = (i * 11 + (i >> 1) * 5) % 16;
+        g.fillRect(x, y, 1, 1);
+    }
+}
+
+function createMaterials() {
+    const grassTop = makePixelTex(g => paintNoise(g, '#529b36', ['#43852a', '#63b344', '#3b7524'], 65));
+    const dirt = makePixelTex(g => paintNoise(g, '#79553a', ['#63442d', '#8c6446', '#543824'], 65));
+    const grassSide = makePixelTex(g => {
+        paintNoise(g, '#79553a', ['#63442d', '#8c6446'], 50);
+        g.fillStyle = '#529b36';
+        g.fillRect(0, 0, 16, 4);
+        for (let x = 0; x < 16; x++) g.fillRect(x, 4, 1, (x * 5) % 3);
+    });
+    const stone = makePixelTex(g => paintNoise(g, '#7d7d7d', ['#686868', '#919191', '#595959'], 75));
+    const wood = makePixelTex(g => {
+        paintNoise(g, '#b88b54', ['#a37844', '#c99b63'], 45);
+        g.fillStyle = '#75532b';
+        g.fillRect(0, 3, 16, 1); g.fillRect(0, 7, 16, 1);
+        g.fillRect(0, 11, 16, 1); g.fillRect(0, 15, 16, 1);
+    });
+    const trunk = makePixelTex(g => {
+        paintNoise(g, '#5c4026', ['#47301b', '#6e4e30'], 50);
+        g.fillStyle = '#3b2614';
+        g.fillRect(3, 0, 1, 16); g.fillRect(9, 0, 1, 16); g.fillRect(14, 0, 1, 16);
+    });
+    const leaves = makePixelTex(g => paintNoise(g, '#367527', ['#285c1c', '#489136', '#1f4a15'], 80));
+    const sand = makePixelTex(g => paintNoise(g, '#dfd396', ['#cfc17e', '#ece2b0', '#c2b36e'], 60));
+    const brick = makePixelTex(g => {
+        g.fillStyle = '#9e4338'; g.fillRect(0, 0, 16, 16);
+        g.fillStyle = '#b55448';
+        g.fillRect(1, 1, 6, 3); g.fillRect(9, 1, 6, 3);
+        g.fillRect(0, 5, 3, 3); g.fillRect(5, 5, 6, 3); g.fillRect(13, 5, 3, 3);
+        g.fillStyle = '#cfcac4';
+        g.fillRect(0, 4, 16, 1); g.fillRect(0, 8, 16, 1); g.fillRect(0, 12, 16, 1);
+    });
+    const glass = makePixelTex(g => {
+        g.fillStyle = 'rgba(186, 230, 253, 0.24)'; g.fillRect(0, 0, 16, 16);
+        g.strokeStyle = '#e0f2fe'; g.lineWidth = 2; g.strokeRect(0, 0, 16, 16);
+        g.fillStyle = '#ffffff'; g.fillRect(3, 3, 2, 2); g.fillRect(4, 4, 2, 2);
+    });
+    const water = makePixelTex(g => paintNoise(g, '#1d6fa5', ['#2684c2', '#175a87'], 40));
+
+    BLOCK_DEFS[1].icon = grassSide.url;
+    BLOCK_DEFS[2].icon = dirt.url;
+    BLOCK_DEFS[3].icon = stone.url;
+    BLOCK_DEFS[4].icon = wood.url;
+    BLOCK_DEFS[5].icon = trunk.url;
+    BLOCK_DEFS[6].icon = leaves.url;
+    BLOCK_DEFS[7].icon = sand.url;
+    BLOCK_DEFS[8].icon = brick.url;
+    BLOCK_DEFS[9].icon = glass.url;
+
+    if (!window.THREE || !window.THREE.MeshLambertMaterial) {
+        return null;
+    }
+
+    return {
+        1: [
+            new THREE.MeshLambertMaterial({ map: grassSide.tex }),
+            new THREE.MeshLambertMaterial({ map: grassSide.tex }),
+            new THREE.MeshLambertMaterial({ map: grassTop.tex }),
+            new THREE.MeshLambertMaterial({ map: dirt.tex }),
+            new THREE.MeshLambertMaterial({ map: grassSide.tex }),
+            new THREE.MeshLambertMaterial({ map: grassSide.tex })
+        ],
+        2: new THREE.MeshLambertMaterial({ map: dirt.tex }),
+        3: new THREE.MeshLambertMaterial({ map: stone.tex }),
+        4: new THREE.MeshLambertMaterial({ map: wood.tex }),
+        5: new THREE.MeshLambertMaterial({ map: trunk.tex }),
+        6: new THREE.MeshLambertMaterial({ map: leaves.tex }),
+        7: new THREE.MeshLambertMaterial({ map: sand.tex }),
+        8: new THREE.MeshLambertMaterial({ map: brick.tex }),
+        9: new THREE.MeshLambertMaterial({ map: glass.tex, transparent: true, opacity: 0.72 }),
+        10: new THREE.MeshLambertMaterial({ map: water.tex, transparent: true, opacity: 0.75 })
+    };
+}
+
+const CHUNK_SIZE = 16;
+const CHUNK_HEIGHT = 28;
+const WATER_LEVEL = 6;
+const CHUNK_RADIUS = 3;
+let worldSeed = 778899;
+
+const chunksMap = new Map();
+const blockOverrides = new Map();
+
+function hashNoise2D(ix, iz) {
+    let n = Math.imul(ix, 374761393) + Math.imul(iz, 668265263) + Math.imul(worldSeed, 1442695041);
+    n = (n ^ (n >>> 13)) >>> 0;
+    n = Math.imul(n, 1274126177) >>> 0;
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+}
+
+function valueNoise2D(x, z) {
+    const ix = Math.floor(x);
+    const iz = Math.floor(z);
+    const fx = x - ix;
+    const fz = z - iz;
+    const ux = fx * fx * (3 - 2 * fx);
+    const uz = fz * fz * (3 - 2 * fz);
+
+    const a = hashNoise2D(ix, iz);
+    const b = hashNoise2D(ix + 1, iz);
+    const c = hashNoise2D(ix, iz + 1);
+    const d = hashNoise2D(ix + 1, iz + 1);
+
+    return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+}
+
+function computeTerrainHeight(wx, wz) {
+    const oct1 = valueNoise2D(wx * 0.032, wz * 0.032) * 11.0;
+    const oct2 = valueNoise2D(wx * 0.085 + 13.7, wz * 0.085 + 5.3) * 4.2;
+    const oct3 = valueNoise2D(wx * 0.19, wz * 0.19) * 1.6;
+    return Math.max(2, Math.min(CHUNK_HEIGHT - 7, Math.floor(3 + oct1 + oct2 + oct3)));
+}
+
+function idx3(lx, y, lz) {
+    return lx + lz * CHUNK_SIZE + y * CHUNK_SIZE * CHUNK_SIZE;
+}
+
+function buildChunkArray(cx, cz) {
+    const arr = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
+    const startX = cx * CHUNK_SIZE;
+    const startZ = cz * CHUNK_SIZE;
+
+    for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+        for (let lz = 0; lz < CHUNK_SIZE; lz++) {
+            const wx = startX + lx;
+            const wz = startZ + lz;
+            const h = computeTerrainHeight(wx, wz);
+
+            for (let y = 0; y <= h; y++) {
+                let id = 1;
+                if (y < h - 3) id = 3;
+                else if (y < h) id = h <= WATER_LEVEL + 1 ? 7 : 2;
+                else id = h <= WATER_LEVEL + 1 ? 7 : 1;
+                arr[idx3(lx, y, lz)] = id;
+            }
+
+            if (h < WATER_LEVEL) {
+                for (let wy = h + 1; wy <= WATER_LEVEL; wy++) {
+                    arr[idx3(lx, wy, lz)] = 10;
+                }
+            }
+        }
+    }
+
+    for (let lx = 2; lx < CHUNK_SIZE - 2; lx += 4) {
+        for (let lz = 2; lz < CHUNK_SIZE - 2; lz += 4) {
+            const wx = startX + lx;
+            const wz = startZ + lz;
+            if (hashNoise2D(wx * 5 + 1, wz * 5 + 2) > 0.73) {
+                const gy = computeTerrainHeight(wx, wz);
+                if (gy > WATER_LEVEL + 1 && gy < CHUNK_HEIGHT - 8 && arr[idx3(lx, gy, lz)] === 1) {
+                    for (let i = 1; i <= 4; i++) arr[idx3(lx, gy + i, lz)] = 5;
+                    for (let dx = -2; dx <= 2; dx++) {
+                        for (let dz = -2; dz <= 2; dz++) {
+                            for (let dy = 3; dy <= 5; dy++) {
+                                if (Math.abs(dx) === 2 && Math.abs(dz) === 2 && dy === 5) continue;
+                                const tx = lx + dx, tz = lz + dz, ty = gy + dy;
+                                if (tx >= 0 && tx < CHUNK_SIZE && tz >= 0 && tz < CHUNK_SIZE && ty < CHUNK_HEIGHT) {
+                                    if (arr[idx3(tx, ty, tz)] === 0) arr[idx3(tx, ty, tz)] = 6;
+                                }
+                            }
+                        }
+                    }
+                    if (gy + 6 < CHUNK_HEIGHT) arr[idx3(lx, gy + 6, lz)] = 6;
+                }
+            }
+        }
+    }
+
+    for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+        for (let lz = 0; lz < CHUNK_SIZE; lz++) {
+            const wx = startX + lx;
+            const wz = startZ + lz;
+            for (let y = 0; y < CHUNK_HEIGHT; y++) {
+                const key = `${wx},${y},${wz}`;
+                if (blockOverrides.has(key)) arr[idx3(lx, y, lz)] = blockOverrides.get(key);
+            }
+        }
+    }
+
+    return arr;
+}
+
+function getBlock(wx, wy, wz) {
+    const ix = Math.floor(wx);
+    const iy = Math.floor(wy);
+    const iz = Math.floor(wz);
+    if (iy < 0 || iy >= CHUNK_HEIGHT) return 0;
+
+    const oKey = `${ix},${iy},${iz}`;
+    if (blockOverrides.has(oKey)) return blockOverrides.get(oKey);
+
+    const cx = Math.floor(ix / CHUNK_SIZE);
+    const cz = Math.floor(iz / CHUNK_SIZE);
+    const c = chunksMap.get(`${cx},${cz}`);
+    if (!c) {
+        const h = computeTerrainHeight(ix, iz);
+        if (iy <= h) return 1;
+        if (iy <= WATER_LEVEL) return 10;
+        return 0;
+    }
+    const lx = ((ix % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+    const lz = ((iz % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+    return c.data[idx3(lx, iy, lz)];
+}
+
+function setBlock(wx, wy, wz, id, broadcast = true) {
+    const ix = Math.floor(wx);
+    const iy = Math.floor(wy);
+    const iz = Math.floor(wz);
+    if (iy < 1 || iy >= CHUNK_HEIGHT) return false;
+
+    const prevId = getBlock(ix, iy, iz);
+    if (prevId === id) return false;
+
+    blockOverrides.set(`${ix},${iy},${iz}`, id);
+    const cx = Math.floor(ix / CHUNK_SIZE);
+    const cz = Math.floor(iz / CHUNK_SIZE);
+    const lx = ((ix % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+    const lz = ((iz % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+
+    const c = chunksMap.get(`${cx},${cz}`);
+    if (c) {
+        c.data[idx3(lx, iy, lz)] = id;
+        rebuildSingleChunkMesh(c);
+    }
+    if (lx === 0) refreshChunkByCoord(cx - 1, cz);
+    if (lx === CHUNK_SIZE - 1) refreshChunkByCoord(cx + 1, cz);
+    if (lz === 0) refreshChunkByCoord(cx, cz - 1);
+    if (lz === CHUNK_SIZE - 1) refreshChunkByCoord(cx, cz + 1);
+
+    if (broadcast) {
+        sendPeerBlockEdit(ix, iy, iz, id);
+    }
+    return true;
+}
+
+function setBlockBatch(edits, broadcast = true) {
+    if (!Array.isArray(edits) || edits.length === 0) return;
+    const dirtyChunks = new Set();
+
+    for (let i = 0; i < edits.length; i++) {
+        const e = edits[i];
+        const ix = Math.floor(e.x);
+        const iy = Math.floor(e.y);
+        const iz = Math.floor(e.z);
+        const id = e.id;
+        if (iy < 1 || iy >= CHUNK_HEIGHT) continue;
+
+        blockOverrides.set(`${ix},${iy},${iz}`, id);
+        const cx = Math.floor(ix / CHUNK_SIZE);
+        const cz = Math.floor(iz / CHUNK_SIZE);
+        const lx = ((ix % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+        const lz = ((iz % CHUNK_SIZE) + CHUNK_SIZE) % CHUNK_SIZE;
+
+        const c = chunksMap.get(`${cx},${cz}`);
+        if (c) {
+            c.data[idx3(lx, iy, lz)] = id;
+            dirtyChunks.add(`${cx},${cz}`);
+            if (lx === 0) dirtyChunks.add(`${cx - 1},${cz}`);
+            if (lx === CHUNK_SIZE - 1) dirtyChunks.add(`${cx + 1},${cz}`);
+            if (lz === 0) dirtyChunks.add(`${cx},${cz - 1}`);
+            if (lz === CHUNK_SIZE - 1) dirtyChunks.add(`${cx},${cz + 1}`);
+        }
+    }
+
+    dirtyChunks.forEach(key => {
+        const [cx, cz] = key.split(',').map(Number);
+        refreshChunkByCoord(cx, cz);
+    });
+
+    if (broadcast) {
+        edits.forEach(e => sendPeerBlockEdit(Math.floor(e.x), Math.floor(e.y), Math.floor(e.z), e.id));
+    }
+}
+
+function buildHouseAhead() {
+    try {
+        AudioEngine.ensure();
+        const fwdX = -Math.sin(playerState.yaw);
+        const fwdZ = -Math.cos(playerState.yaw);
+        const useX = Math.abs(fwdX) >= Math.abs(fwdZ);
+        const stepSign = useX ? (fwdX >= 0 ? 1 : -1) : (fwdZ >= 0 ? 1 : -1);
+
+        const distAhead = 6;
+        const centerX = Math.floor(playerState.x + (useX ? stepSign * distAhead : 0));
+        const centerZ = Math.floor(playerState.z + (!useX ? stepSign * distAhead : 0));
+
+        const halfW = 3;
+        const depth = 6;
+        const height = 5;
+
+        let baseFloorY = 2;
+        for (let u = -halfW; u <= halfW; u++) {
+            for (let v = 0; v < depth; v++) {
+                const wx = useX ? centerX + stepSign * v : centerX + u;
+                const wz = useX ? centerZ + u : centerZ + stepSign * v;
+                let gy = CHUNK_HEIGHT - 2;
+                while (gy > 1) {
+                    const b = getBlock(wx, gy, wz);
+                    if (b !== 0 && b !== 10 && BLOCK_DEFS[b] && BLOCK_DEFS[b].solid) break;
+                    gy--;
+                }
+                if (gy + 1 > baseFloorY) baseFloorY = gy + 1;
+            }
+        }
+        baseFloorY = Math.min(CHUNK_HEIGHT - 9, Math.max(2, baseFloorY));
+
+        const pxBlock = Math.floor(playerState.x);
+        const pzBlock = Math.floor(playerState.z);
+        const edits = [];
+
+        for (let u = -halfW; u <= halfW; u++) {
+            for (let v = 0; v < depth; v++) {
+                const wx = useX ? centerX + stepSign * v : centerX + u;
+                const wz = useX ? centerZ + u : centerZ + stepSign * v;
+
+                if (Math.abs(wx - pxBlock) <= 1 && Math.abs(wz - pzBlock) <= 1) {
+                    playerState.x -= fwdX * 2.2;
+                    playerState.z -= fwdZ * 2.2;
+                }
+
+                for (let fy = Math.max(1, baseFloorY - 2); fy < baseFloorY; fy++) {
+                    edits.push({ x: wx, y: fy, z: wz, id: 3 });
+                }
+                edits.push({ x: wx, y: baseFloorY, z: wz, id: 4 });
+
+                for (let h = 1; h <= height + 2; h++) {
+                    edits.push({ x: wx, y: baseFloorY + h, z: wz, id: 0 });
+                }
+
+                const isFrontWall = v === 0;
+                const isBackWall = v === depth - 1;
+                const isSideWall = Math.abs(u) === halfW;
+
+                if (isFrontWall || isBackWall || isSideWall) {
+                    for (let h = 1; h <= height; h++) {
+                        if (isFrontWall && Math.abs(u) <= 0 && (h === 1 || h === 2)) {
+                            edits.push({ x: wx, y: baseFloorY + h, z: wz, id: 0 });
+                        } else if (!isFrontWall && h >= 2 && h <= 3 && ((isSideWall && (v === 2 || v === 3)) || (isBackWall && Math.abs(u) === 1))) {
+                            edits.push({ x: wx, y: baseFloorY + h, z: wz, id: 9 });
+                        } else {
+                            edits.push({ x: wx, y: baseFloorY + h, z: wz, id: 4 });
+                        }
+                    }
+                }
+
+                const roofStep = Math.max(0, halfW - Math.abs(u));
+                const roofY1 = baseFloorY + height + 1;
+                const roofY2 = baseFloorY + height + 2;
+                edits.push({ x: wx, y: roofY1, z: wz, id: 8 });
+                if (roofStep >= 1 && v >= 1 && v <= depth - 2) {
+                    edits.push({ x: wx, y: roofY2, z: wz, id: 4 });
+                }
+            }
+        }
+
+        streamChunksAround(centerX, centerZ, false);
+        setBlockBatch(edits, true);
+        emitBreakParticles(centerX + 0.5, baseFloorY + 2, centerZ + 0.5, 4);
+        AudioEngine.play('place');
+        showToast('🏠 Yangi uy qurildi! (Tugma yoki H bilan yana qurishingiz mumkin)');
+    } catch (err) {
+        showToast('Uy qurishda xatolik: ' + (err && err.message ? err.message : 'noma’lum'));
+    }
+}
+
+function refreshChunkByCoord(cx, cz) {
+    const c = chunksMap.get(`${cx},${cz}`);
+    if (c) rebuildSingleChunkMesh(c);
+}
+
+let scene = null;
+let camera = null;
+let renderer = null;
+let hemiLight = null;
+let sunLight = null;
+let highlightBox = null;
+let cloudHolder = null;
+let blockMats = null;
+let isNightMode = false;
+let usingSoftwareFallback = false;
+
+let unitBoxGeo = null;
+let dummyObj = null;
+const activeParticles = [];
+let particleBoxGeo = null;
+
+function hasExposedFace(wx, wy, wz, id) {
+    const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    for (let i = 0; i < 6; i++) {
+        const nid = getBlock(wx + dirs[i][0], wy + dirs[i][1], wz + dirs[i][2]);
+        if (nid === 0) return true;
+        if (id !== 9 && nid === 9) return true;
+        if (id !== 10 && nid === 10) return true;
+    }
+    return false;
+}
+
+function rebuildSingleChunkMesh(chunk) {
+    if (!scene || !blockMats || usingSoftwareFallback) return;
+    chunk.meshes.forEach(m => {
+        scene.remove(m);
+        if (m.dispose) m.dispose();
+    });
+    chunk.meshes = [];
+
+    const groups = {};
+    for (let id = 1; id <= 10; id++) groups[id] = [];
+
+    const baseX = chunk.cx * CHUNK_SIZE;
+    const baseZ = chunk.cz * CHUNK_SIZE;
+
+    for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+        for (let y = 0; y < CHUNK_HEIGHT; y++) {
+            for (let lz = 0; lz < CHUNK_SIZE; lz++) {
+                const id = chunk.data[idx3(lx, y, lz)];
+                if (id !== 0) {
+                    const wx = baseX + lx;
+                    const wz = baseZ + lz;
+                    if (hasExposedFace(wx, y, wz, id)) {
+                        groups[id].push({ x: wx, y, z: wz });
+                    }
+                }
+            }
+        }
+    }
+
+    for (let id = 1; id <= 10; id++) {
+        const list = groups[id];
+        if (!list.length) continue;
+        const imesh = new THREE.InstancedMesh(unitBoxGeo, blockMats[id], list.length);
+        for (let i = 0; i < list.length; i++) {
+            dummyObj.position.set(list[i].x + 0.5, list[i].y + 0.5, list[i].z + 0.5);
+            dummyObj.updateMatrix();
+            imesh.setMatrixAt(i, dummyObj.matrix);
+        }
+        imesh.instanceMatrix.needsUpdate = true;
+        scene.add(imesh);
+        chunk.meshes.push(imesh);
+    }
+}
+
+let prevChunkCx = null;
+let prevChunkCz = null;
+
+function streamChunksAround(px, pz, forceReload = false) {
+    const cx = Math.floor(px / CHUNK_SIZE);
+    const cz = Math.floor(pz / CHUNK_SIZE);
+    if (!forceReload && cx === prevChunkCx && cz === prevChunkCz) return;
+    prevChunkCx = cx;
+    prevChunkCz = cz;
+
+    const keepSet = new Set();
+    for (let dx = -CHUNK_RADIUS; dx <= CHUNK_RADIUS; dx++) {
+        for (let dz = -CHUNK_RADIUS; dz <= CHUNK_RADIUS; dz++) {
+            const ncx = cx + dx;
+            const ncz = cz + dz;
+            const k = `${ncx},${ncz}`;
+            keepSet.add(k);
+            if (!chunksMap.has(k)) {
+                const chunk = { cx: ncx, cz: ncz, data: buildChunkArray(ncx, ncz), meshes: [] };
+                chunksMap.set(k, chunk);
+                rebuildSingleChunkMesh(chunk);
+            }
+        }
+    }
+
+    for (const [k, chunk] of chunksMap.entries()) {
+        if (!keepSet.has(k)) {
+            if (scene && chunk.meshes) {
+                chunk.meshes.forEach(m => {
+                    scene.remove(m);
+                    if (m.dispose) m.dispose();
+                });
+            }
+            chunksMap.delete(k);
+        }
+    }
+}
+
+const playerState = {
+    x: 8.5,
+    y: 16.0,
+    z: 8.5,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    yaw: 0,
+    pitch: -0.1,
+    eyeHeight: 1.65,
+    radius: 0.28,
+    onGround: false,
+    flying: false,
+    stepAudioTimer: 0
+};
+
+let gameActive = true;
+let playerNick = 'Jasur_UZ';
+let companionEnabled = true;
+const clientId = 'u_' + Math.random().toString(36).slice(2, 9);
+const pressedKeys = {};
+const joyInput = { active: false, dx: 0, dy: 0, pointerId: null };
+const lookDrag = { active: false, lastX: 0, lastY: 0, pointerId: null };
+
+function placePlayerOnSurface() {
+    playerState.x = 8.5;
+    playerState.z = 8.5;
+    chunksMap.clear();
+    prevChunkCx = null;
+    prevChunkCz = null;
+    streamChunksAround(playerState.x, playerState.z, true);
+
+    let topY = CHUNK_HEIGHT - 1;
+    while (topY > 2 && !isSolidBlock(8.5, topY, 8.5)) topY--;
+    playerState.y = topY + playerState.eyeHeight + 0.35;
+    playerState.vx = 0;
+    playerState.vy = 0;
+    playerState.vz = 0;
+    playerState.onGround = false;
+}
+
+function isSolidBlock(x, y, z) {
+    const id = getBlock(Math.floor(x), Math.floor(y), Math.floor(z));
+    return id !== 0 && BLOCK_DEFS[id] && BLOCK_DEFS[id].solid;
+}
+
+function collidesAt(nx, ny, nz) {
+    const r = playerState.radius;
+    const minX = Math.floor(nx - r), maxX = Math.floor(nx + r);
+    const minY = Math.floor(ny - playerState.eyeHeight + 0.05), maxY = Math.floor(ny + 0.12);
+    const minZ = Math.floor(nz - r), maxZ = Math.floor(nz + r);
+
+    for (let x = minX; x <= maxX; x++) {
+        for (let y = minY; y <= maxY; y++) {
+            for (let z = minZ; z <= maxZ; z++) {
+                if (isSolidBlock(x, y, z)) return true;
+            }
+        }
+    }
+    return false;
+}
+
+function stepPlayerPhysics(dt) {
+    let moveFwd = 0;
+    let moveRight = 0;
+
+    if (pressedKeys['KeyW'] || pressedKeys['ArrowUp']) moveFwd += 1;
+    if (pressedKeys['KeyS'] || pressedKeys['ArrowDown']) moveFwd -= 1;
+    if (pressedKeys['KeyD'] || pressedKeys['ArrowRight']) moveRight += 1;
+    if (pressedKeys['KeyA'] || pressedKeys['ArrowLeft']) moveRight -= 1;
+
+    if (joyInput.active) {
+        moveFwd = -joyInput.dy;
+        moveRight = joyInput.dx;
+    }
+
+    const sprinting = (pressedKeys['ShiftLeft'] || pressedKeys['ShiftRight']) && !playerState.flying ? 1.5 : 1.0;
+    const speed = (playerState.flying ? 12.0 : 6.0) * sprinting;
+
+    const sinY = Math.sin(playerState.yaw);
+    const cosY = Math.cos(playerState.yaw);
+
+    let dirX = -sinY * moveFwd + cosY * moveRight;
+    let dirZ = -cosY * moveFwd - sinY * moveRight;
+    const mag = Math.hypot(dirX, dirZ);
+    if (mag > 1) {
+        dirX /= mag;
+        dirZ /= mag;
+    }
+
+    playerState.vx = dirX * speed;
+    playerState.vz = dirZ * speed;
+
+    if (playerState.flying) {
+        let vert = 0;
+        if (pressedKeys['Space']) vert += 1;
+        if (pressedKeys['ShiftLeft'] || pressedKeys['ShiftRight']) vert -= 1;
+        playerState.vy = vert * 9.0;
+    } else {
+        playerState.vy -= 22 * dt;
+        if (playerState.vy < -26) playerState.vy = -26;
+    }
+
+    const nextX = playerState.x + playerState.vx * dt;
+    if (!collidesAt(nextX, playerState.y, playerState.z)) {
+        playerState.x = nextX;
+    } else if (!playerState.flying && !collidesAt(nextX, playerState.y + 1.05, playerState.z)) {
+        playerState.x = nextX;
+        playerState.y += 1.05;
+    }
+
+    const nextZ = playerState.z + playerState.vz * dt;
+    if (!collidesAt(playerState.x, playerState.y, nextZ)) {
+        playerState.z = nextZ;
+    } else if (!playerState.flying && !collidesAt(playerState.x, playerState.y + 1.05, nextZ)) {
+        playerState.z = nextZ;
+        playerState.y += 1.05;
+    }
+
+    const nextY = Math.max(2.0, Math.min(CHUNK_HEIGHT + 16, playerState.y + playerState.vy * dt));
+    if (!collidesAt(playerState.x, nextY, playerState.z)) {
+        playerState.y = nextY;
+        playerState.onGround = false;
+    } else {
+        if (playerState.vy < 0) {
+            const feetBlockY = Math.floor(nextY - playerState.eyeHeight + 0.05);
+            const snappedEyeY = feetBlockY + 1 + playerState.eyeHeight;
+            if (!collidesAt(playerState.x, snappedEyeY, playerState.z)) {
+                playerState.y = snappedEyeY;
+            }
+            playerState.onGround = true;
+        }
+        playerState.vy = 0;
+    }
+
+    if (playerState.onGround && !playerState.flying && mag > 0.15) {
+        playerState.stepAudioTimer -= dt * sprinting;
+        if (playerState.stepAudioTimer <= 0) {
+            playerState.stepAudioTimer = 0.35;
+            AudioEngine.play('step');
+        }
+    }
+
+    playerState.pitch = Math.max(-1.45, Math.min(1.45, playerState.pitch));
+    if (camera) {
+        camera.position.set(playerState.x, playerState.y, playerState.z);
+        camera.rotation.order = 'YXZ';
+        camera.rotation.y = playerState.yaw;
+        camera.rotation.x = playerState.pitch;
+        camera.rotation.z = 0;
+    }
+}
+
+function pickTargetedBlock(maxReach = 6.5) {
+    const cy = Math.cos(playerState.pitch);
+    const dirX = -Math.sin(playerState.yaw) * cy;
+    const dirY = Math.sin(playerState.pitch);
+    const dirZ = -Math.cos(playerState.yaw) * cy;
+
+    let x = Math.floor(playerState.x);
+    let y = Math.floor(playerState.y);
+    let z = Math.floor(playerState.z);
+
+    const sx = dirX > 0 ? 1 : -1;
+    const sy = dirY > 0 ? 1 : -1;
+    const sz = dirZ > 0 ? 1 : -1;
+
+    const dx = dirX !== 0 ? Math.abs(1 / dirX) : 1e9;
+    const dy = dirY !== 0 ? Math.abs(1 / dirY) : 1e9;
+    const dz = dirZ !== 0 ? Math.abs(1 / dirZ) : 1e9;
+
+    let tx = dirX > 0 ? (x + 1 - playerState.x) * dx : (playerState.x - x) * dx;
+    let ty = dirY > 0 ? (y + 1 - playerState.y) * dy : (playerState.y - y) * dy;
+    let tz = dirZ > 0 ? (z + 1 - playerState.z) * dz : (playerState.z - z) * dz;
+
+    let nx = 0, ny = 0, nz = 0;
+    let dist = 0;
+
+    while (dist <= maxReach) {
+        const id = getBlock(x, y, z);
+        if (id !== 0 && id !== 10) {
+            return { x, y, z, id, normal: { x: nx, y: ny, z: nz } };
+        }
+        if (tx < ty) {
+            if (tx < tz) { dist = tx; x += sx; tx += dx; nx = -sx; ny = 0; nz = 0; }
+            else { dist = tz; z += sz; tz += dz; nx = 0; ny = 0; nz = -sz; }
+        } else {
+            if (ty < tz) { dist = ty; y += sy; ty += dy; nx = 0; ny = -sy; nz = 0; }
+            else { dist = tz; z += sz; tz += dz; nx = 0; ny = 0; nz = -sz; }
+        }
+    }
+    return null;
+}
+
+function breakBlockNow() {
+    const hit = pickTargetedBlock(6.5);
+    if (!hit || hit.y <= 0) return;
+    setBlock(hit.x, hit.y, hit.z, 0, true);
+    emitBreakParticles(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5, hit.id);
+    AudioEngine.play('break');
+}
+
+function placeBlockNow() {
+    const hit = pickTargetedBlock(6.5);
+    if (!hit) return;
+    const px = hit.x + hit.normal.x;
+    const py = hit.y + hit.normal.y;
+    const pz = hit.z + hit.normal.z;
+    if (py < 1 || py >= CHUNK_HEIGHT) return;
+
+    const r = playerState.radius;
+    if (
+        playerState.x + r > px && playerState.x - r < px + 1 &&
+        playerState.y + 0.15 > py && playerState.y - playerState.eyeHeight < py + 1 &&
+        playerState.z + r > pz && playerState.z - r < pz + 1
+    ) {
+        return;
+    }
+
+    const blockId = HOTBAR_BLOCK_IDS[selectedHotbarIndex];
+    setBlock(px, py, pz, blockId, true);
+    AudioEngine.play('place');
+}
+
+function emitBreakParticles(x, y, z, blockId) {
+    if (!scene || usingSoftwareFallback || !particleBoxGeo) return;
+    const colorMap = {
+        1: 0x529b36, 2: 0x79553a, 3: 0x7d7d7d, 4: 0xb88b54,
+        5: 0x5c4026, 6: 0x367527, 7: 0xdfd396, 8: 0x9e4338, 9: 0xbae6fd
+    };
+    const mat = new THREE.MeshBasicMaterial({ color: colorMap[blockId] || 0xffffff });
+    for (let i = 0; i < 8; i++) {
+        const m = new THREE.Mesh(particleBoxGeo, mat);
+        m.position.set(x + (Math.random() - 0.5) * 0.45, y + (Math.random() - 0.5) * 0.45, z + (Math.random() - 0.5) * 0.45);
+        scene.add(m);
+        activeParticles.push({
+            mesh: m,
+            vx: (Math.random() - 0.5) * 3.8,
+            vy: Math.random() * 3.8 + 1.2,
+            vz: (Math.random() - 0.5) * 3.8,
+            life: 0.42
+        });
+    }
+}
+
+const peerAvatars = new Map();
+const channel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('mc_cheksiz_dunyo_v3') : null;
+
+function pushChatLine(sender, text, isSystem = false) {
+    const log = document.getElementById('chatLog');
+    if (!log || !text) return;
+    const row = document.createElement('div');
+    if (isSystem) {
+        row.className = 'text-amber-300 font-bold';
+        row.textContent = `[Tizim]: ${text}`;
+    } else {
+        row.innerHTML = `<span class="text-cyan-300 font-bold">${escapeText(sender)}:</span> <span class="text-stone-100">${escapeText(text)}</span>`;
+    }
+    log.appendChild(row);
+    while (log.children.length > 25) log.removeChild(log.firstChild);
+    log.scrollTop = log.scrollHeight;
+}
+
+function escapeText(s) {
+    return String(s).replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+}
+
+function createPartnerMesh(name, shirtHex) {
+    if (!scene || usingSoftwareFallback || !window.THREE) return null;
+    const group = new THREE.Group();
+    const skinMat = new THREE.MeshLambertMaterial({ color: 0xf1c27d });
+    const shirtMat = new THREE.MeshLambertMaterial({ color: shirtHex || 0x38bdf8 });
+    const pantsMat = new THREE.MeshLambertMaterial({ color: 0x1e3a8a });
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), skinMat);
+    head.position.y = 1.45;
+    group.add(head);
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.72, 0.28), shirtMat);
+    body.position.y = 0.84;
+    group.add(body);
+
+    const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.68, 0.22), skinMat);
+    leftArm.position.set(-0.4, 0.84, 0);
+    group.add(leftArm);
+
+    const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.68, 0.22), skinMat);
+    rightArm.position.set(0.4, 0.84, 0);
+    group.add(rightArm);
+
+    const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.68, 0.24), pantsMat);
+    leftLeg.position.set(-0.14, 0.34, 0);
+    group.add(leftLeg);
+
+    const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.68, 0.24), pantsMat);
+    rightLeg.position.set(0.14, 0.34, 0);
+    group.add(rightLeg);
+
+    const tagCanvas = document.createElement('canvas');
+    tagCanvas.width = 256;
+    tagCanvas.height = 64;
+    const tg = tagCanvas.getContext('2d');
+    tg.fillStyle = 'rgba(15, 23, 42, 0.82)';
+    tg.fillRect(16, 12, 224, 40);
+    tg.strokeStyle = '#38bdf8';
+    tg.lineWidth = 3;
+    tg.strokeRect(16, 12, 224, 40);
+    tg.fillStyle = '#ffffff';
+    tg.font = 'bold 24px Rajdhani, sans-serif';
+    tg.textAlign = 'center';
+    tg.textBaseline = 'middle';
+    tg.fillText(name, 128, 33);
+
+    const tagTex = new THREE.CanvasTexture(tagCanvas);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tagTex, transparent: true }));
+    sprite.scale.set(2.2, 0.55, 1);
+    sprite.position.y = 2.05;
+    group.add(sprite);
+
+    scene.add(group);
+    return { group, leftArm, rightArm, leftLeg, rightLeg };
+}
+
+function upsertPeerAvatar(id, info, isBot) {
+    if (id === clientId) return;
+    let av = peerAvatars.get(id);
+    const startY = (info.y || 14) - playerState.eyeHeight;
+    if (!av) {
+        const meshes = createPartnerMesh(info.name || 'Sherik', info.color || '#38bdf8');
+        av = {
+            group: meshes ? meshes.group : null,
+            leftArm: meshes ? meshes.leftArm : null,
+            rightArm: meshes ? meshes.rightArm : null,
+            leftLeg: meshes ? meshes.leftLeg : null,
+            rightLeg: meshes ? meshes.rightLeg : null,
+            pos: { x: info.x || 10, y: startY, z: info.z || 10 },
+            targetPos: { x: info.x || 10, y: startY, z: info.z || 10 },
+            targetYaw: info.yaw || 0,
+            walkPhase: 0,
+            name: info.name || 'Sherik',
+            isBot: Boolean(isBot),
+            lastSeen: Date.now()
+        };
+        if (av.group) av.group.position.set(av.pos.x, av.pos.y, av.pos.z);
+        peerAvatars.set(id, av);
+    } else {
+        av.targetPos.x = info.x;
+        av.targetPos.y = startY;
+        av.targetPos.z = info.z;
+        av.targetYaw = info.yaw || 0;
+        av.name = info.name || av.name;
+        av.lastSeen = Date.now();
+    }
+}
+
+function sendPeerBlockEdit(wx, wy, wz, blockId) {
+    try {
+        const payload = { type: 'block', senderId: clientId, x: wx, y: wy, z: wz, id: blockId, ts: Date.now() };
+        if (channel) channel.postMessage(payload);
+        localStorage.setItem('mc_cheksiz_last_block', JSON.stringify(payload));
+    } catch (e) {}
+}
+
+let lastBroadcastMs = 0;
+function broadcastSelfState(nowMs) {
+    if (!gameActive || nowMs - lastBroadcastMs < 110) return;
+    lastBroadcastMs = nowMs;
+    try {
+        const msg = {
+            type: 'player',
+            senderId: clientId,
+            name: playerNick,
+            x: Number(playerState.x.toFixed(2)),
+            y: Number(playerState.y.toFixed(2)),
+            z: Number(playerState.z.toFixed(2)),
+            yaw: Number(playerState.yaw.toFixed(2)),
+            ts: Date.now()
+        };
+        if (channel) channel.postMessage(msg);
+        localStorage.setItem('mc_cheksiz_player_' + clientId, JSON.stringify(msg));
+    } catch (e) {}
+}
+
+if (channel) {
+    channel.onmessage = (ev) => {
+        const m = ev.data;
+        if (!m || m.senderId === clientId) return;
+        if (m.type === 'player') {
+            upsertPeerAvatar(m.senderId, m, false);
+        } else if (m.type === 'block') {
+            if (getBlock(m.x, m.y, m.z) !== m.id) {
+                setBlock(m.x, m.y, m.z, m.id, false);
+            }
+        } else if (m.type === 'chat') {
+            pushChatLine(m.name, m.text, false);
+        }
+    };
+}
+
+window.addEventListener('storage', (ev) => {
+    try {
+        if (!ev.newValue) return;
+        if (ev.key === 'mc_cheksiz_last_block') {
+            const b = JSON.parse(ev.newValue);
+            if (b && b.senderId !== clientId && getBlock(b.x, b.y, b.z) !== b.id) {
+                setBlock(b.x, b.y, b.z, b.id, false);
+            }
+        } else if (ev.key === 'mc_cheksiz_last_chat') {
+            const c = JSON.parse(ev.newValue);
+            if (c && c.senderId !== clientId) pushChatLine(c.name, c.text, false);
+        } else if (ev.key && ev.key.startsWith('mc_cheksiz_player_')) {
+            const p = JSON.parse(ev.newValue);
+            if (p && p.senderId !== clientId) upsertPeerAvatar(p.senderId, p, false);
+        }
+    } catch (e) {}
+});
+
+const companionBot = {
+    x: 11.5,
+    y: 15.0,
+    z: 11.5,
+    dir: 0.7,
+    turnTimer: 2.0,
+    chatTimer: 16.0,
+    buildTimer: 9.0
+};
+
+function tickCompanionBot(dt) {
+    if (!companionEnabled) {
+        const botAv = peerAvatars.get('bot_sherik');
+        if (botAv && botAv.group) botAv.group.visible = false;
+        return;
+    }
+
+    companionBot.turnTimer -= dt;
+    if (companionBot.turnTimer <= 0) {
+        companionBot.turnTimer = 2.2 + Math.random() * 2.5;
+        companionBot.dir += (Math.random() - 0.5) * 1.9;
+    }
+
+    const dx = playerState.x - companionBot.x;
+    const dz = playerState.z - companionBot.z;
+    if (Math.hypot(dx, dz) > 18) {
+        companionBot.dir = Math.atan2(dx, dz);
+    }
+
+    const walkSpd = 3.2;
+    const nx = companionBot.x + Math.sin(companionBot.dir) * walkSpd * dt;
+    const nz = companionBot.z + Math.cos(companionBot.dir) * walkSpd * dt;
+
+    let gy = CHUNK_HEIGHT - 1;
+    while (gy > 1 && getBlock(Math.floor(nx), gy, Math.floor(nz)) === 0) gy--;
+    const groundTop = gy + 1;
+
+    companionBot.x = nx;
+    companionBot.z = nz;
+    companionBot.y += (groundTop - companionBot.y) * Math.min(1, dt * 9);
+
+    upsertPeerAvatar('bot_sherik', {
+        name: 'Sherik_Bot',
+        color: '#f59e0b',
+        x: companionBot.x,
+        y: companionBot.y + playerState.eyeHeight,
+        z: companionBot.z,
+        yaw: companionBot.dir
+    }, true);
+    const botAv = peerAvatars.get('bot_sherik');
+    if (botAv && botAv.group) botAv.group.visible = true;
+
+    if (gameActive) {
+        companionBot.buildTimer -= dt;
+        if (companionBot.buildTimer <= 0) {
+            companionBot.buildTimer = 11.0;
+            const bx = Math.floor(companionBot.x + Math.sin(companionBot.dir) * 2);
+            const bz = Math.floor(companionBot.z + Math.cos(companionBot.dir) * 2);
+            let by = CHUNK_HEIGHT - 2;
+            while (by > 1 && getBlock(bx, by, bz) === 0) by--;
+            if (by > 1 && by < CHUNK_HEIGHT - 3 && getBlock(bx, by + 1, bz) === 0) {
+                setBlock(bx, by + 1, bz, 4, false);
+            }
+        }
+
+        companionBot.chatTimer -= dt;
+        if (companionBot.chatTimer <= 0) {
+            companionBot.chatTimer = 24.0;
+            const lines = [
+                'Yangi chunklar zo‘r ochilyapti! Qaysi tomonga yuramiz?',
+                'Men yog‘ochdan kichik uy qurishni boshladim!',
+                'Uy qurish tugmasini bosib darhol uy tiklashimiz mumkin!'
+            ];
+            pushChatLine('Sherik_Bot', lines[Math.floor(Math.random() * lines.length)], false);
+        }
+    }
+}
+
+function updatePartnersHud() {
+    const now = Date.now();
+    const listEl = document.getElementById('partnerListEl');
+    const cntEl = document.getElementById('partnerCountLabel');
+    if (!listEl) return;
+
+    const names = [];
+    let total = 1;
+    for (const [id, av] of peerAvatars.entries()) {
+        if (id === 'bot_sherik' && !companionEnabled) continue;
+        if (!av.isBot && now - av.lastSeen > 12000) {
+            if (scene && av.group) scene.remove(av.group);
+            peerAvatars.delete(id);
+            continue;
+        }
+        total++;
+        names.push(av.name);
+    }
+
+    listEl.textContent = names.length ? names.join(', ') : 'Faqat siz';
+    if (cntEl) cntEl.textContent = total;
+}
+
+window.toggleCompanionBot = function () {
+    companionEnabled = !companionEnabled;
+    const btn = document.getElementById('partnerToggleBtn');
+    if (btn) btn.textContent = companionEnabled ? '✓ Sherik faol' : '+ Sherik';
+    updatePartnersHud();
+    showToast(companionEnabled ? 'Sherik_Bot dunyoda faollashdi!' : 'Sherik_Bot vaqtincha yashirildi.');
+};
+
+window.requestOptionalPointerLock = function () {
+    try {
+        const cnv = document.getElementById('voxelCanvas');
+        if (!cnv || !cnv.requestPointerLock) {
+            showToast('Bu muhitda sudrab qarash (drag) rejimidan foydalaning.');
+            return;
+        }
+        if (document.pointerLockElement === cnv) {
+            document.exitPointerLock();
+        } else {
+            const p = cnv.requestPointerLock();
+            if (p && typeof p.catch === 'function') {
+                p.catch(() => showToast('Kursor qulfi bloklandi — sichqoncha yoki barmoq bilan sudrab qarang.'));
+            }
+        }
+    } catch (err) {
+        showToast('Sudrab qarash (drag) rejimi faol.');
+    }
+};
+
+window.applyNickFromInput = function () {
+    const inp = document.getElementById('nickInput');
+    if (inp && inp.value.trim()) {
+        playerNick = inp.value.trim();
+    }
+};
+
+window.invitePartner = function () {
+    const link = window.location.href;
+    try {
+        const tmp = document.createElement('input');
+        tmp.value = link;
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand('copy');
+        document.body.removeChild(tmp);
+    } catch (e) {}
+    showToast('Taklif havolasi nusxalandi! Sherigingizga yuboring.');
+};
+
+window.toggleFlight = function () {
+    playerState.flying = !playerState.flying;
+    playerState.vy = 0;
+    const lbl = document.getElementById('flightStatusLabel');
+    if (lbl) lbl.textContent = playerState.flying ? 'Uchish (Space/Shift)' : 'Yurish';
+    const btn = document.getElementById('hudFlyBtn');
+    if (btn) btn.textContent = playerState.flying ? '🕊️ Uchish: YONIQ' : '🕊️ Uchish';
+};
+
+window.toggleDayNight = function () {
+    isNightMode = !isNightMode;
+    const btn = document.getElementById('hudTimeBtn');
+    if (scene) {
+        if (isNightMode) {
+            scene.background.set('#090d16');
+            if (scene.fog) scene.fog.color.set('#090d16');
+            if (hemiLight) hemiLight.intensity = 0.25;
+            if (sunLight) sunLight.intensity = 0.22;
+        } else {
+            scene.background.set('#7dd3fc');
+            if (scene.fog) scene.fog.color.set('#7dd3fc');
+            if (hemiLight) hemiLight.intensity = 0.75;
+            if (sunLight) sunLight.intensity = 0.85;
+        }
+    }
+    if (btn) btn.textContent = isNightMode ? '🌙 Tun' : '☀️ Kun/Tun';
+};
+
+window.regenerateInfiniteWorld = function () {
+    worldSeed = Math.floor(100000 + Math.random() * 899999);
+    blockOverrides.clear();
+    placePlayerOnSurface();
+    AudioEngine.play('place');
+    pushChatLine('Tizim', `Yangi cheksiz dunyo yaratildi (Seed: ${worldSeed})`, true);
+};
+
+window.toggleChatDrawer = function () {
+    const drawer = document.getElementById('chatDrawer');
+    if (!drawer) return;
+    const willOpen = drawer.classList.contains('hidden');
+    drawer.classList.toggle('hidden', !willOpen);
+    if (willOpen) {
+        const inp = document.getElementById('chatBoxInput');
+        if (inp) setTimeout(() => inp.focus(), 20);
+    }
+};
+
+window.submitChat = function (ev) {
+    ev.preventDefault();
+    const inp = document.getElementById('chatBoxInput');
+    const text = inp ? inp.value.trim() : '';
+    if (inp) inp.value = '';
+    if (!text) return;
+    pushChatLine(playerNick, text, false);
+    try {
+        const msg = { type: 'chat', senderId: clientId, name: playerNick, text, ts: Date.now() };
+        if (channel) channel.postMessage(msg);
+        localStorage.setItem('mc_cheksiz_last_chat', JSON.stringify(msg));
+    } catch (e) {}
+};
+
+function renderHotbarUI() {
+    const wrap = document.getElementById('hotbarSlots');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    HOTBAR_BLOCK_IDS.forEach((id, idx) => {
+        const def = BLOCK_DEFS[id];
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `hotbar-slot w-9 h-9 sm:w-11 sm:h-11 flex items-center justify-center relative cursor-pointer ${idx === selectedHotbarIndex ? 'active' : ''}`;
+        b.onclick = () => selectHotbar(idx);
+        b.innerHTML = `
+            <img src="${def.icon}" alt="${def.name}" class="w-6 h-6 sm:w-7 sm:h-7 object-cover" style="image-rendering: pixelated;">
+            <span class="absolute top-0.5 left-1 text-[9px] text-white/80 font-mono">${idx + 1}</span>
+        `;
+        wrap.appendChild(b);
+    });
+    const label = document.getElementById('activeBlockName');
+    if (label) label.textContent = BLOCK_DEFS[HOTBAR_BLOCK_IDS[selectedHotbarIndex]].name;
+}
+
+function selectHotbar(idx) {
+    selectedHotbarIndex = ((idx % HOTBAR_BLOCK_IDS.length) + HOTBAR_BLOCK_IDS.length) % HOTBAR_BLOCK_IDS.length;
+    renderHotbarUI();
+}
+
+function attachInputHandlers() {
+    const cnv = document.getElementById('voxelCanvas');
+
+    window.addEventListener('keydown', (e) => {
+        const activeTag = document.activeElement ? document.activeElement.tagName : '';
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') {
+            if (e.code === 'Escape') {
+                document.getElementById('chatDrawer').classList.add('hidden');
+                document.activeElement.blur();
+            }
+            return;
+        }
+
+        pressedKeys[e.code] = true;
+
+        if (e.code === 'KeyF') {
+            e.preventDefault();
+            window.toggleFlight();
+        } else if (e.code === 'KeyT') {
+            e.preventDefault();
+            window.toggleDayNight();
+        } else if (e.code === 'KeyH') {
+            e.preventDefault();
+            buildHouseAhead();
+        } else if (e.code === 'Enter') {
+            e.preventDefault();
+            window.toggleChatDrawer();
+        } else if (e.code.startsWith('Digit')) {
+            const n = parseInt(e.code.replace('Digit', ''), 10);
+            if (n >= 1 && n <= 9) selectHotbar(n - 1);
+        } else if (e.code === 'Space' && !playerState.flying && playerState.onGround) {
+            e.preventDefault();
+            playerState.vy = 7.6;
+            playerState.onGround = false;
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        pressedKeys[e.code] = false;
+    });
+
+    window.addEventListener('blur', () => {
+        Object.keys(pressedKeys).forEach(k => { pressedKeys[k] = false; });
+        joyInput.active = false;
+        joyInput.dx = 0;
+        joyInput.dy = 0;
+        lookDrag.active = false;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+        if (!gameActive) return;
+        const locked = document.pointerLockElement === cnv;
+        if (!locked && !lookDrag.active) return;
+        const dx = locked ? e.movementX : (e.clientX - lookDrag.lastX);
+        const dy = locked ? e.movementY : (e.clientY - lookDrag.lastY);
+        lookDrag.lastX = e.clientX;
+        lookDrag.lastY = e.clientY;
+        const sens = locked ? 0.0024 : 0.0048;
+        playerState.yaw -= dx * sens;
+        playerState.pitch = Math.max(-1.45, Math.min(1.45, playerState.pitch - dy * sens));
+    });
+
+    cnv.addEventListener('mousedown', (e) => {
+        if (!gameActive) return;
+        lookDrag.active = true;
+        lookDrag.lastX = e.clientX;
+        lookDrag.lastY = e.clientY;
+
+        if (e.button === 0) breakBlockNow();
+        else if (e.button === 2) placeBlockNow();
+    });
+
+    cnv.addEventListener('dblclick', () => {
+        if (!gameActive) return;
+        window.requestOptionalPointerLock();
+    });
+
+    window.addEventListener('mouseup', () => {
+        lookDrag.active = false;
+    });
+
+    cnv.addEventListener('contextmenu', e => e.preventDefault());
+
+    window.addEventListener('wheel', (e) => {
+        if (!gameActive) return;
+        selectHotbar(selectedHotbarIndex + (e.deltaY > 0 ? 1 : -1));
+    });
+
+    const joyZone = document.getElementById('leftJoystick');
+    const joyKnob = document.getElementById('leftJoystickKnob');
+
+    function updateJoyPos(clientX, clientY) {
+        const rect = joyZone.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = Math.max(18, rect.width * 0.35);
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const d = Math.hypot(dx, dy);
+        if (d > maxR) {
+            dx = (dx / d) * maxR;
+            dy = (dy / d) * maxR;
+        }
+        joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+        joyInput.dx = dx / maxR;
+        joyInput.dy = dy / maxR;
+    }
+
+    joyZone.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        joyInput.active = true;
+        joyInput.pointerId = e.pointerId;
+        try { joyZone.setPointerCapture(e.pointerId); } catch (err) {}
+        updateJoyPos(e.clientX, e.clientY);
+    });
+
+    joyZone.addEventListener('pointermove', (e) => {
+        if (!joyInput.active || e.pointerId !== joyInput.pointerId) return;
+        updateJoyPos(e.clientX, e.clientY);
+    });
+
+    function releaseJoy(e) {
+        if (e && e.pointerId !== joyInput.pointerId) return;
+        joyInput.active = false;
+        joyInput.pointerId = null;
+        joyInput.dx = 0;
+        joyInput.dy = 0;
+        joyKnob.style.transform = 'translate(0px, 0px)';
+    }
+    joyZone.addEventListener('pointerup', releaseJoy);
+    joyZone.addEventListener('pointercancel', releaseJoy);
+
+    cnv.addEventListener('pointerdown', (e) => {
+        if (!gameActive || e.pointerType === 'mouse') return;
+        lookDrag.active = true;
+        lookDrag.pointerId = e.pointerId;
+        lookDrag.lastX = e.clientX;
+        lookDrag.lastY = e.clientY;
+        try { cnv.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+
+    cnv.addEventListener('pointermove', (e) => {
+        if (!gameActive || !lookDrag.active || e.pointerType === 'mouse' || e.pointerId !== lookDrag.pointerId) return;
+        const dx = e.clientX - lookDrag.lastX;
+        const dy = e.clientY - lookDrag.lastY;
+        lookDrag.lastX = e.clientX;
+        lookDrag.lastY = e.clientY;
+        playerState.yaw -= dx * 0.0058;
+        playerState.pitch = Math.max(-1.48, Math.min(1.48, playerState.pitch - dy * 0.0058));
+    });
+
+    cnv.addEventListener('pointerup', (e) => {
+        if (e.pointerId === lookDrag.pointerId) lookDrag.active = false;
+    });
+    cnv.addEventListener('pointercancel', () => {
+        lookDrag.active = false;
+    });
+
+    document.getElementById('touchBreakBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        breakBlockNow();
+    });
+    document.getElementById('touchPlaceBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        placeBlockNow();
+    });
+    document.getElementById('touchFlyBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        window.toggleFlight();
+    });
+    document.getElementById('touchJumpBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (playerState.flying) {
+            playerState.y = Math.min(CHUNK_HEIGHT + 16, playerState.y + 1.25);
+        } else if (playerState.onGround) {
+            playerState.vy = 7.6;
+            playerState.onGround = false;
+        }
+    });
+}
+
+let prevFrameMs = performance.now();
+let frameCount = 0;
+let fpsSampleMs = performance.now();
+let hudTickAccum = 0;
+
+function installInlineThreeFallback() {
+    usingSoftwareFallback = true;
+    window.THREE = {
+        Color: class { constructor(h) { this.hex = h || '#7dd3fc'; } set(h) { this.hex = h; } },
+        Fog: class { constructor(h, near, far) { this.color = { set: () => {} }; this.near = near; this.far = far; } },
+        Vector3: class {
+            constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+            set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+            applyEuler() { return this; }
+        },
+        Euler: class { constructor(x = 0, y = 0, z = 0, order = 'YXZ') { this.x = x; this.y = y; this.z = z; this.order = order; } }
+    };
+
+    const cnv = document.getElementById('voxelCanvas');
+    const g2d = cnv.getContext('2d');
+    scene = { background: { set: (h) => { scene._bg = h; } }, _bg: '#7dd3fc', fog: { color: { set: () => {} } }, add: () => {}, remove: () => {} };
+    camera = { position: { set: () => {} }, rotation: { order: 'YXZ', x: 0, y: 0, z: 0 }, aspect: cnv.width / Math.max(1, cnv.height), updateProjectionMatrix: () => {} };
+    renderer = {
+        setSize: (w, h) => { cnv.width = w; cnv.height = h; },
+        setPixelRatio: () => {},
+        render: () => {
+            const w = cnv.width;
+            const h = cnv.height;
+            g2d.fillStyle = scene._bg || (isNightMode ? '#090d16' : '#7dd3fc');
+            g2d.fillRect(0, 0, w, h);
+
+            const horizonY = h * 0.5 + Math.sin(playerState.pitch) * (h * 0.45);
+            g2d.fillStyle = isNightMode ? '#14231b' : '#2d5a27';
+            g2d.fillRect(0, horizonY, w, h - horizonY);
+
+            const cosY = Math.cos(playerState.yaw);
+            const sinY = Math.sin(playerState.yaw);
+            const cosP = Math.cos(playerState.pitch);
+            const sinP = Math.sin(playerState.pitch);
+            const fov = Math.min(w, h) * 0.72;
+            const faces = [];
+
+            const px = Math.floor(playerState.x);
+            const pz = Math.floor(playerState.z);
+            const blockPalette = {
+                1: '#529b36', 2: '#79553a', 3: '#7d7d7d', 4: '#b88b54',
+                5: '#5c4026', 6: '#367527', 7: '#dfd396', 8: '#9e4338',
+                9: 'rgba(186,230,253,0.45)', 10: 'rgba(29,111,165,0.72)'
+            };
+
+            for (let bx = px - 12; bx <= px + 12; bx++) {
+                for (let bz = pz - 12; bz <= pz + 12; bz++) {
+                    const topY = computeTerrainHeight(bx, bz);
+                    const id = getBlock(bx, topY, bz) || 1;
+                    const cx = bx + 0.5 - playerState.x;
+                    const cy = topY + 0.5 - playerState.y;
+                    const cz = bz + 0.5 - playerState.z;
+
+                    const rx = cx * cosY - cz * sinY;
+                    const rz0 = cx * sinY + cz * cosY;
+                    const ry = cy * cosP - rz0 * sinP;
+                    const rz = cy * sinP + rz0 * cosP;
+
+                    if (rz > 0.6 && rz < 26) {
+                        const sx = w * 0.5 + (rx / rz) * fov;
+                        const sy = h * 0.5 - (ry / rz) * fov;
+                        const size = (1.0 / rz) * fov;
+                        faces.push({ rz, sx, sy, size, color: blockPalette[id] || '#529b36' });
+                    }
+                }
+            }
+
+            faces.sort((a, b) => b.rz - a.rz);
+            for (let i = 0; i < faces.length; i++) {
+                const f = faces[i];
+                g2d.fillStyle = f.color;
+                g2d.fillRect(f.sx - f.size * 0.5, f.sy - f.size * 0.5, f.size + 0.5, f.size + 0.5);
+                g2d.strokeStyle = 'rgba(0,0,0,0.22)';
+                g2d.lineWidth = 1;
+                g2d.strokeRect(f.sx - f.size * 0.5, f.sy - f.size * 0.5, f.size, f.size);
+            }
+
+            for (const av of peerAvatars.values()) {
+                const cx = av.pos.x - playerState.x;
+                const cy = (av.pos.y + 0.9) - playerState.y;
+                const cz = av.pos.z - playerState.z;
+                const rx = cx * cosY - cz * sinY;
+                const rz0 = cx * sinY + cz * cosY;
+                const ry = cy * cosP - rz0 * sinP;
+                const rz = cy * sinP + rz0 * cosP;
+                if (rz > 0.8 && rz < 28) {
+                    const sx = w * 0.5 + (rx / rz) * fov;
+                    const sy = h * 0.5 - (ry / rz) * fov;
+                    const bw = Math.max(12, (0.65 / rz) * fov);
+                    const bh = Math.max(24, (1.7 / rz) * fov);
+                    g2d.fillStyle = av.isBot ? '#f59e0b' : '#38bdf8';
+                    g2d.fillRect(sx - bw * 0.5, sy - bh * 0.5, bw, bh);
+                    g2d.fillStyle = '#ffffff';
+                    g2d.font = 'bold 12px Rajdhani, sans-serif';
+                    g2d.textAlign = 'center';
+                    g2d.fillText(av.name, sx, sy - bh * 0.5 - 6);
+                }
+            }
+        }
+    };
+
+    renderHotbarUI();
+    placePlayerOnSurface();
+}
+
+function initThreeScene() {
+    const cnv = document.getElementById('voxelCanvas');
+    try {
+        if (!window.THREE || typeof window.THREE.WebGLRenderer !== 'function') {
+            throw new Error('Three.js WebGL mavjud emas');
+        }
+        renderer = new THREE.WebGLRenderer({ canvas: cnv, antialias: false, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color('#7dd3fc');
+        scene.fog = new THREE.Fog('#7dd3fc', 32, CHUNK_RADIUS * CHUNK_SIZE - 4);
+
+        camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 115);
+        camera.rotation.order = 'YXZ';
+
+        hemiLight = new THREE.HemisphereLight(0xffffff, 0x4b5563, 0.75);
+        scene.add(hemiLight);
+
+        sunLight = new THREE.DirectionalLight(0xfffbeb, 0.85);
+        sunLight.position.set(45, 85, 35);
+        scene.add(sunLight);
+
+        unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+        particleBoxGeo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
+        dummyObj = new THREE.Object3D();
+        blockMats = createMaterials();
+        renderHotbarUI();
+
+        highlightBox = new THREE.LineSegments(
+            new THREE.EdgesGeometry(new THREE.BoxGeometry(1.015, 1.015, 1.015)),
+            new THREE.LineBasicMaterial({ color: 0x000000 })
+        );
+        highlightBox.visible = false;
+        scene.add(highlightBox);
+
+        cloudHolder = new THREE.Group();
+        const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.82 });
+        for (let i = 0; i < 16; i++) {
+            const cm = new THREE.Mesh(new THREE.BoxGeometry(7 + (i % 3) * 2, 1.2, 5 + (i % 2) * 2), cloudMat);
+            cm.userData = { ox: ((i * 23) % 120) - 60, oz: ((i * 31) % 120) - 60, y: CHUNK_HEIGHT + 7 + (i % 3) };
+            cloudHolder.add(cm);
+        }
+        scene.add(cloudHolder);
+
+        placePlayerOnSurface();
+    } catch (err) {
+        installInlineThreeFallback();
+    }
+}
+
+function mainLoop(nowMs) {
+    requestAnimationFrame(mainLoop);
+    const dt = Math.min(0.05, Math.max(0.001, (nowMs - prevFrameMs) / 1000));
+    prevFrameMs = nowMs;
+
+    frameCount++;
+    if (nowMs - fpsSampleMs >= 600) {
+        const fps = Math.round((frameCount * 1000) / (nowMs - fpsSampleMs));
+        const fpsEl = document.getElementById('fpsLabel');
+        if (fpsEl) fpsEl.textContent = `${fps} FPS`;
+        frameCount = 0;
+        fpsSampleMs = nowMs;
+    }
+
+    tickCompanionBot(dt);
+
+    for (const av of peerAvatars.values()) {
+        const dx = av.targetPos.x - av.pos.x;
+        const dy = av.targetPos.y - av.pos.y;
+        const dz = av.targetPos.z - av.pos.z;
+        const dist = Math.hypot(dx, dy, dz);
+        const step = Math.min(1, dt * 11);
+        av.pos.x += dx * step;
+        av.pos.y += dy * step;
+        av.pos.z += dz * step;
+
+        if (av.group) {
+            av.group.position.set(av.pos.x, av.pos.y, av.pos.z);
+            av.group.rotation.y = av.targetYaw;
+            if (dist > 0.03 && av.leftArm && av.rightArm && av.leftLeg && av.rightLeg) {
+                av.walkPhase += dt * 11;
+                const sw = Math.sin(av.walkPhase) * 0.6;
+                av.leftArm.rotation.x = sw;
+                av.rightArm.rotation.x = -sw;
+                av.leftLeg.rotation.x = -sw;
+                av.rightLeg.rotation.x = sw;
+            } else if (av.leftArm && av.rightArm && av.leftLeg && av.rightLeg) {
+                av.leftArm.rotation.x = 0;
+                av.rightArm.rotation.x = 0;
+                av.leftLeg.rotation.x = 0;
+                av.rightLeg.rotation.x = 0;
+            }
+        }
+    }
+
+    if (cloudHolder && !usingSoftwareFallback) {
+        cloudHolder.children.forEach(c => {
+            c.userData.ox += dt * 0.7;
+            if (c.userData.ox > 65) c.userData.ox = -65;
+            c.position.set(playerState.x + c.userData.ox, c.userData.y, playerState.z + c.userData.oz);
+        });
+    }
+
+    if (!usingSoftwareFallback) {
+        for (let i = activeParticles.length - 1; i >= 0; i--) {
+            const pt = activeParticles[i];
+            pt.life -= dt;
+            pt.vy -= 14 * dt;
+            pt.mesh.position.x += pt.vx * dt;
+            pt.mesh.position.y += pt.vy * dt;
+            pt.mesh.position.z += pt.vz * dt;
+            if (pt.life <= 0) {
+                if (scene) scene.remove(pt.mesh);
+                activeParticles.splice(i, 1);
+            }
+        }
+    }
+
+    if (gameActive) {
+        stepPlayerPhysics(dt);
+        streamChunksAround(playerState.x, playerState.z, false);
+        broadcastSelfState(nowMs);
+
+        const hit = pickTargetedBlock(6.5);
+        if (highlightBox && !usingSoftwareFallback) {
+            if (hit) {
+                highlightBox.visible = true;
+                highlightBox.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
+            } else {
+                highlightBox.visible = false;
+            }
+        }
+
+        hudTickAccum += dt;
+        if (hudTickAccum >= 0.1) {
+            hudTickAccum = 0;
+            const xyzEl = document.getElementById('xyzLabel');
+            if (xyzEl) xyzEl.textContent = `${Math.floor(playerState.x)} / ${Math.floor(playerState.y)} / ${Math.floor(playerState.z)}`;
+            updatePartnersHud();
+        }
+    }
+
+    if (renderer && scene && camera) {
+        renderer.render(scene, camera);
+    }
+}
+
+let loopStarted = false;
+function beginWorldOnce() {
+    if (loopStarted) return;
+    loopStarted = true;
+    initThreeScene();
+    updatePartnersHud();
+    requestAnimationFrame(mainLoop);
+}
+
+function loadScriptWithFallback(urls, onReady) {
+    let idx = 0;
+    function tryNext() {
+        if (idx >= urls.length) {
+            onReady();
+            return;
+        }
+        const s = document.createElement('script');
+        s.src = urls[idx++];
+        s.async = true;
+        s.onload = () => {
+            if (window.THREE && typeof window.THREE.WebGLRenderer === 'function') onReady();
+            else tryNext();
+        };
+        s.onerror = tryNext;
+        document.head.appendChild(s);
+    }
+    tryNext();
+}
+
+window.addEventListener('resize', () => {
+    if (!camera || !renderer) return;
+    camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+(function bootGame() {
+    attachInputHandlers();
+    renderHotbarUI();
+
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+        loadScriptWithFallback([
+            'https://unpkg.com/three@0.128.0/build/three.min.js',
+            'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js'
+        ], beginWorldOnce);
+    } else {
+        window.addEventListener('DOMContentLoaded', () => {
+            loadScriptWithFallback([
+                'https://unpkg.com/three@0.128.0/build/three.min.js',
+                'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js'
+            ], beginWorldOnce);
+        });
+    }
+})();
+</script>
+</body>
+</html>
